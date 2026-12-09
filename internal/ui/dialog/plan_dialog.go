@@ -205,11 +205,11 @@ func (d *PlanDialog) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
 	}
 
 	// Build help
-	helpView := renderDialogHelp(t, &d.help, d, innerWidth-2)
+	helpView := renderDialogHelp(t, &help.Model{}, d, innerWidth-2)
 
 	// Assemble content
 	content := lipgloss.JoinVertical(lipgloss.Left,
-		titleStyle.Render(title),
+		t.Dialog.Title.Render(title),
 		"",
 		itemsView,
 		"",
@@ -232,7 +232,7 @@ func (d *PlanDialog) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
 func (d *PlanDialog) ShortHelp() []key.Binding {
 	return []key.Binding{
 		d.keyMap.Up, d.keyMap.Down, d.keyMap.Approve, d.keyMap.Deny,
-		d.keyMap.ApproveAll, km.DenyAll, km.Close,
+		d.keyMap.ApproveAll, d.keyMap.DenyAll, d.keyMap.Close,
 	}
 }
 
@@ -241,4 +241,39 @@ func (d *PlanDialog) FullHelp() [][]key.Binding {
 	return [][]key.Binding{
 		d.ShortHelp(),
 	}
+}
+
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	neg := n < 0
+	if neg {
+		n = -n
+	}
+	var buf [20]byte
+	i := len(buf)
+	for n > 0 {
+		i--
+		buf[i] = byte('0' + n%10)
+		n /= 10
+	}
+	if neg {
+		i--
+		buf[i] = '-'
+	}
+	return string(buf[i:])
+}
+
+func plural(n int) string {
+	if n == 1 {
+		return ""
+	}
+	return "s"
+}
+
+// SetSize sets the dialog size.
+func (d *PlanDialog) SetSize(width, height int) {
+	d.width = width
+	d.height = height
 }
