@@ -154,6 +154,14 @@ type Service interface {
 	PermissionMode() PermissionMode
 	SubscribeNotifications(ctx context.Context) <-chan pubsub.Event[PermissionNotification]
 	SubscribeModeChanges(ctx context.Context) <-chan pubsub.Event[ModeChangedEvent]
+	// Plan queue
+	GetPlanQueue() []PermissionRequest
+	ApprovePlanItem(index int) bool
+	DenyPlanItem(index int) bool
+	ClearPlanQueue()
+	// Read-only / plan-only modes
+	SetReadOnlyMode(enabled bool)
+	SetPlanOnlyMode(enabled bool)
 }
 
 // SessionScope maps a session to the scope its permission requests are
