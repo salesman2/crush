@@ -14,6 +14,10 @@ func PermissionModeToProto(mode permission.PermissionMode) WorkspacePermissionMo
 		return WorkspacePermissionModeSysadmin
 	case permission.PermissionModeYolo:
 		return WorkspacePermissionModeYolo
+	case permission.PermissionModeReadOnly:
+		return WorkspacePermissionModeReadOnly
+	case permission.PermissionModePlanOnly:
+		return WorkspacePermissionModePlanOnly
 	default:
 		return WorkspacePermissionModeNormal
 	}
@@ -27,6 +31,10 @@ func ProtoModeToPermission(mode WorkspacePermissionMode) permission.PermissionMo
 		return permission.PermissionModeSysadmin
 	case WorkspacePermissionModeYolo:
 		return permission.PermissionModeYolo
+	case WorkspacePermissionModeReadOnly:
+		return permission.PermissionModeReadOnly
+	case WorkspacePermissionModePlanOnly:
+		return permission.PermissionModePlanOnly
 	default:
 		return permission.PermissionModeNormal
 	}

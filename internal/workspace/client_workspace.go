@@ -543,6 +543,36 @@ func (w *ClientWorkspace) PermissionSetMode(mode permission.PermissionMode) {
 	_ = w.client.SetPermissionMode(context.Background(), w.workspaceID(), proto.PermissionModeToProto(mode))
 }
 
+// -- Plan queue --
+
+func (w *ClientWorkspace) PermissionGetPlanQueue() []permission.PermissionRequest {
+	// Client/server mode: plan queue is managed on the server.
+	// Return empty queue; the UI will show nothing until server support is added.
+	return nil
+}
+
+func (w *ClientWorkspace) PermissionApprovePlanItem(index int) bool {
+	return false
+}
+
+func (w *ClientWorkspace) PermissionDenyPlanItem(index int) bool {
+	return false
+}
+
+func (w *ClientWorkspace) PermissionClearPlanQueue() {
+	// No-op for client/server mode
+}
+
+func (w *ClientWorkspace) PermissionSetReadOnlyMode(enabled bool) {
+	// Client/server mode: set permission mode via proto
+	_ = w.client.SetPermissionMode(context.Background(), w.workspaceID(), proto.PermissionModeToProto(permission.PermissionModeReadOnly))
+}
+
+func (w *ClientWorkspace) PermissionSetPlanOnlyMode(enabled bool) {
+	// Client/server mode: set permission mode via proto
+	_ = w.client.SetPermissionMode(context.Background(), w.workspaceID(), proto.PermissionModeToProto(permission.PermissionModePlanOnly))
+}
+
 // -- Host context --
 
 func (w *ClientWorkspace) HostContext(ctx context.Context) (proto.HostContext, error) {

@@ -209,6 +209,11 @@ type permissionService struct {
 	requestLocks   map[string]*requestLock
 	requestLocksMu sync.Mutex
 	activeRequests *csync.Map[string, PermissionRequest]
+
+	// Plan-only mode fields.
+	planOnly       bool
+	planQueue      []PermissionRequest
+	planQueueMutex sync.Mutex
 }
 
 // requestLock serializes the requests of one scope. refs counts the
@@ -302,6 +307,42 @@ func (s *permissionService) Request(ctx context.Context, opts CreatePermissionRe
 
 	if mode.SkipsPrompts() {
 		return true, nil
+	}
+
+	// Read-only mode denies all mutation tools.
+	if mode == PermissionModeReadOnly && IsMutationTool(opts.ToolName) && !IsReadOnlySafe(opts.ToolName) {
+		s.notificationBroker.Publish(pubsub.CreatedEvent, PermissionNotification{
+			SessionID:  opts.SessionID,
+			ToolCallID: opts.ToolCallID,
+			Denied:     true,
+		})
+		return false, nil
+	}
+
+	// Plan-only mode queues tool calls for user approval before executing.
+	if mode == PermissionModePlanOnly {
+		s.notificationBroker.Publish(pubsub.CreatedEvent, PermissionNotification{
+			SessionID:  opts.SessionID,
+			ToolCallID: opts.ToolCallID,
+		})
+		// Publish a plan request event so the UI can show it.
+		planReq := PermissionRequest{
+			ID:          uuid.New().String(),
+			Path:        opts.Path,
+			SessionID:   opts.SessionID,
+			ToolCallID:  opts.ToolCallID,
+			ToolName:    opts.ToolName,
+			Description: opts.Description,
+			Action:      opts.Action,
+			Params:      opts.Params,
+			Danger:      opts.Danger,
+			GrantKey:    opts.GrantKey,
+		}
+		s.planQueueMutex.Lock()
+		s.planQueue = append(s.planQueue, planReq)
+		s.planQueueMutex.Unlock()
+		s.Publish(pubsub.CreatedEvent, planReq)
+		return false, nil
 	}
 
 	// Check if the tool/action combination is in the allowlist
@@ -525,6 +566,84 @@ func (s *permissionService) PermissionMode() PermissionMode {
 	return s.mode
 }
 
+// SetReadOnlyMode enables or disables read-only mode. When enabled, all
+// mutation tools (write/patch/edit/bash) are denied.
+func (s *permissionService) SetReadOnlyMode(enabled bool) {
+	s.modeMu.Lock()
+	if enabled {
+		if s.mode == PermissionModeReadOnly {
+			s.modeMu.Unlock()
+			return
+		}
+		s.mode = PermissionModeReadOnly
+	} else if s.mode == PermissionModeReadOnly {
+		s.mode = PermissionModeNormal
+	}
+	s.modeMu.Unlock()
+	s.modeBroker.Publish(pubsub.UpdatedEvent, ModeChangedEvent{Mode: s.mode})
+}
+
+// SetPlanOnlyMode enables or disables plan-only mode. When enabled, tool
+// calls are queued for user approval before executing.
+func (s *permissionService) SetPlanOnlyMode(enabled bool) {
+	s.modeMu.Lock()
+	if enabled {
+		if s.mode == PermissionModePlanOnly {
+			s.modeMu.Unlock()
+			return
+		}
+		s.mode = PermissionModePlanOnly
+	} else if s.mode == PermissionModePlanOnly {
+		s.mode = PermissionModeNormal
+	}
+	s.modeMu.Unlock()
+	s.modeBroker.Publish(pubsub.UpdatedEvent, ModeChangedEvent{Mode: s.mode})
+}
+
+// GetPlanQueue returns all queued plan requests.
+func (s *permissionService) GetPlanQueue() []PermissionRequest {
+	s.planQueueMutex.Lock()
+	defer s.planQueueMutex.Unlock()
+	result := make([]PermissionRequest, len(s.planQueue))
+	copy(result, s.planQueue)
+	return result
+}
+
+// ClearPlanQueue clears all queued plan requests.
+func (s *permissionService) ClearPlanQueue() {
+	s.planQueueMutex.Lock()
+	defer s.planQueueMutex.Unlock()
+	s.planQueue = nil
+}
+
+// ApprovePlanItem approves a specific queued plan item by index.
+func (s *permissionService) ApprovePlanItem(index int) bool {
+	s.planQueueMutex.Lock()
+	if index < 0 || index >= len(s.planQueue) {
+		s.planQueueMutex.Unlock()
+		return false
+	}
+	item := s.planQueue[index]
+	// Grant persistently so the re-request is auto-approved
+	s.sessionPermissions.Set(permissionKeyFor(item), true)
+	// Remove from queue
+	s.planQueue = append(s.planQueue[:index], s.planQueue[index+1:]...)
+	s.planQueueMutex.Unlock()
+	return true
+}
+
+// DenyPlanItem removes a specific queued plan item by index.
+func (s *permissionService) DenyPlanItem(index int) bool {
+	s.planQueueMutex.Lock()
+	if index < 0 || index >= len(s.planQueue) {
+		s.planQueueMutex.Unlock()
+		return false
+	}
+	s.planQueue = append(s.planQueue[:index], s.planQueue[index+1:]...)
+	s.planQueueMutex.Unlock()
+	return true
+}
+
 func NewPermissionService(workingDir string, allowedTools []string, observer PromptObserver) Service {
 	return &permissionService{
 		Broker:              pubsub.NewBroker[PermissionRequest](),
@@ -539,5 +658,6 @@ func NewPermissionService(workingDir string, allowedTools []string, observer Pro
 		observer:            observer,
 		requestLocks:        make(map[string]*requestLock),
 		activeRequests:      csync.NewMap[string, PermissionRequest](),
+		planQueue:           make([]PermissionRequest, 0),
 	}
 }

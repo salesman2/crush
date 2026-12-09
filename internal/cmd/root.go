@@ -77,6 +77,23 @@ func init() {
 	rootCmd.PersistentFlags().CountP("yolo", "y", "Skip permission prompts: -y to stop being asked and block dangerous commands, -yy to allow them too")
 	rootCmd.PersistentFlags().Bool("normal", false, "Ask before running commands that need permission, overriding a yolo or sysadmin default_mode")
 	rootCmd.MarkFlagsMutuallyExclusive("yolo", "normal")
+
+	// Feature: Read-only mode
+	rootCmd.PersistentFlags().Bool("read-only", false, "Deny all mutation tools (write/patch/edit/bash) for safe exploration")
+
+	// Feature: Plan-first mode
+	rootCmd.PersistentFlags().Bool("plan-only", false, "Queue tool calls for user approval before executing")
+
+	// Feature: Session record/replay
+	rootCmd.PersistentFlags().String("record", "", "Record session events to a JSONL file")
+	rootCmd.PersistentFlags().String("replay", "", "Replay a recorded session from a JSONL file")
+
+	// Feature: Cost/token guardrails
+	rootCmd.PersistentFlags().Float64("max-cost", 0, "Maximum cost in USD before stopping the agent (0 = unlimited)")
+	rootCmd.PersistentFlags().Int64("max-tokens", 0, "Maximum total tokens before stopping the agent (0 = unlimited)")
+
+	// Feature: No auto-compact
+	rootCmd.PersistentFlags().Bool("no-auto-compact", false, "Disable automatic conversation summarization")
 	rootCmd.PersistentFlags().Bool("clean", false, "Start without reading any config, plugins, skills, context files, custom commands, or saved sessions")
 	rootCmd.PersistentFlags().StringSlice("channels", nil, "MCP servers to enable as channels (repeatable), e.g. --channels server:webhook")
 	_ = rootCmd.PersistentFlags().MarkHidden("channels")
@@ -487,11 +504,17 @@ const sysadminModeWarning = "Warning: sysadmin mode is active. Every command is 
 func requestedPermissionMode(cmd *cobra.Command) proto.WorkspacePermissionMode {
 	yoloCount, _ := cmd.Flags().GetCount("yolo")
 	normal, _ := cmd.Flags().GetBool("normal")
+	readOnly, _ := cmd.Flags().GetBool("read-only")
+	planOnly, _ := cmd.Flags().GetBool("plan-only")
 	switch {
 	case yoloCount > 1:
 		return proto.WorkspacePermissionModeSysadmin
 	case yoloCount == 1:
 		return proto.WorkspacePermissionModeYolo
+	case readOnly:
+		return proto.WorkspacePermissionModeReadOnly
+	case planOnly:
+		return proto.WorkspacePermissionModePlanOnly
 	case normal || cmd.Name() == "run":
 		return proto.WorkspacePermissionModeNormal
 	}

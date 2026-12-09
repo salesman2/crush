@@ -2978,6 +2978,23 @@ func (m *UI) handleDialogAction(action dialog.Action) tea.Cmd {
 			m.com.Workspace.PermissionDeny(msg.Permission)
 		}
 
+	case dialog.ActionPlanResponse:
+		m.dialog.CloseDialog(dialog.PlanDialogID)
+		switch msg.Action {
+		case dialog.PlanApprove:
+			if ok := m.com.Workspace.PermissionApprovePlanItem(msg.Index); ok {
+				m.openPlanDialog()
+			}
+		case dialog.PlanDeny:
+			if ok := m.com.Workspace.PermissionDenyPlanItem(msg.Index); ok {
+				m.openPlanDialog()
+			}
+		case dialog.PlanApproveAll:
+			m.com.Workspace.PermissionClearPlanQueue()
+		case dialog.PlanDenyAll:
+			m.com.Workspace.PermissionClearPlanQueue()
+		}
+
 	case dialog.ActionPinentrySubmit:
 		m.dialog.CloseDialog(dialog.PinentryID)
 		m.com.Workspace.PinentryRespond(msg.RequestID, msg.Secret)
@@ -3512,6 +3529,11 @@ func (m *UI) handleKeyPressMsg(msg tea.KeyPressMsg) tea.Cmd {
 			return true
 		case key.Matches(msg, m.keyMap.Commands):
 			if cmd := m.openCommandsDialog(); cmd != nil {
+				cmds = append(cmds, cmd)
+			}
+			return true
+		case key.Matches(msg, m.keyMap.Plan):
+			if cmd := m.openPlanDialog(); cmd != nil {
 				cmds = append(cmds, cmd)
 			}
 			return true
@@ -6365,6 +6387,15 @@ func (m *UI) openPermissionsDialog(perm permission.PermissionRequest) tea.Cmd {
 
 	permDialog := dialog.NewPermissions(m.com, perm, opts...)
 	m.dialog.OpenDialogWithGrace(permDialog)
+	return nil
+}
+
+// openPlanDialog opens the plan dialog showing queued plan requests.
+func (m *UI) openPlanDialog() tea.Cmd {
+	m.dialog.CloseDialog(dialog.PlanDialogID)
+	planDialog := dialog.NewPlanDialog(m.com)
+	planDialog.SetPlanQueue(m.com.Workspace.PermissionGetPlanQueue())
+	m.dialog.OpenDialogWithGrace(planDialog)
 	return nil
 }
 

@@ -216,6 +216,14 @@ type Workspace interface {
 	PermissionMode() permission.PermissionMode
 	PermissionSetMode(mode permission.PermissionMode)
 
+	// Plan queue
+	PermissionGetPlanQueue() []permission.PermissionRequest
+	PermissionApprovePlanItem(index int) bool
+	PermissionDenyPlanItem(index int) bool
+	PermissionClearPlanQueue()
+	PermissionSetReadOnlyMode(enabled bool)
+	PermissionSetPlanOnlyMode(enabled bool)
+
 	// HostContext returns what the host application has in view, such
 	// as its open files, or the zero context when there is no host.
 	HostContext(ctx context.Context) (proto.HostContext, error)

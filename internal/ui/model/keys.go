@@ -85,6 +85,7 @@ type KeyMap struct {
 	Sessions   key.Binding
 	Tab        key.Binding
 	ToggleYolo key.Binding
+	Plan       key.Binding
 	ShiftTab   key.Binding
 }
 
@@ -121,6 +122,10 @@ func DefaultKeyMap() KeyMap {
 		ToggleYolo: key.NewBinding(
 			key.WithKeys("ctrl+y"),
 			key.WithHelp("ctrl+y", "toggle yolo"),
+		),
+		Plan: key.NewBinding(
+			key.WithKeys("ctrl+shift+p"),
+			key.WithHelp("ctrl+shift+p", "plan"),
 		),
 		ShiftTab: key.NewBinding(
 			key.WithKeys("shift+tab"),

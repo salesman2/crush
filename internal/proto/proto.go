@@ -22,6 +22,10 @@ const (
 	WorkspacePermissionModeYolo WorkspacePermissionMode = "yolo"
 	// WorkspacePermissionModeSysadmin never prompts and blocks nothing.
 	WorkspacePermissionModeSysadmin WorkspacePermissionMode = "sysadmin"
+	// WorkspacePermissionModeReadOnly denies all mutation tools.
+	WorkspacePermissionModeReadOnly WorkspacePermissionMode = "read-only"
+	// WorkspacePermissionModePlanOnly queues tool calls for approval.
+	WorkspacePermissionModePlanOnly WorkspacePermissionMode = "plan-only"
 )
 
 // Workspace represents a running app.App workspace with its associated

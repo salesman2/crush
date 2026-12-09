@@ -309,6 +309,32 @@ func (w *AppWorkspace) PermissionSetMode(mode permission.PermissionMode) {
 	w.app.Permissions.SetPermissionMode(mode)
 }
 
+// -- Plan queue --
+
+func (w *AppWorkspace) PermissionGetPlanQueue() []permission.PermissionRequest {
+	return w.app.Permissions.GetPlanQueue()
+}
+
+func (w *AppWorkspace) PermissionApprovePlanItem(index int) bool {
+	return w.app.Permissions.ApprovePlanItem(index)
+}
+
+func (w *AppWorkspace) PermissionDenyPlanItem(index int) bool {
+	return w.app.Permissions.DenyPlanItem(index)
+}
+
+func (w *AppWorkspace) PermissionClearPlanQueue() {
+	w.app.Permissions.ClearPlanQueue()
+}
+
+func (w *AppWorkspace) PermissionSetReadOnlyMode(enabled bool) {
+	w.app.Permissions.SetReadOnlyMode(enabled)
+}
+
+func (w *AppWorkspace) PermissionSetPlanOnlyMode(enabled bool) {
+	w.app.Permissions.SetPlanOnlyMode(enabled)
+}
+
 // -- Host context --
 
 func (w *AppWorkspace) HostContext(_ context.Context) (proto.HostContext, error) {
