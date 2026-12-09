@@ -38,14 +38,13 @@ type ActionPlanResponse struct {
 
 // PlanDialog displays queued plan requests for user approval before executing.
 type PlanDialog struct {
-	com    *common.Common
-	width  int
-	height int
+	com     *common.Common
+	width   int
+	height  int
 
 	planQueue []permission.PermissionRequest
 	selected  int
 
-	help   help.Model
 	keyMap planKeyMap
 }
 
@@ -102,7 +101,6 @@ func NewPlanDialog(com *common.Common) *PlanDialog {
 	return &PlanDialog{
 		com:   com,
 		keyMap: defaultPlanKeyMap(),
-		help:   help.New(),
 	}
 }
 
@@ -117,8 +115,6 @@ func (d *PlanDialog) SetPlanQueue(queue []permission.PermissionRequest) {
 	if d.selected >= len(queue) {
 		d.selected = max(0, len(queue)-1)
 	}
-	d.help.SetBinding(d.keyMap.Up, d.keyMap.Down, d.keyMap.Approve, d.keyMap.Deny,
-		d.keyMap.ApproveAll, d.keyMap.DenyAll, d.keyMap.Close, d.keyMap.ToggleAll)
 }
 
 // HandleMsg processes a message and returns an action.
@@ -173,15 +169,12 @@ func (d *PlanDialog) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
 	dialogStyle.Height(height)
 
 	innerWidth := width - dialogStyle.GetHorizontalFrameSize() - 2
-	innerHeight := height - dialogStyle.GetVerticalFrameSize() - 2
 
 	// Build title
 	title := "Plan Approval"
 	if len(d.planQueue) > 0 {
 		title = "Plan Approval (" + itoa(len(d.planQueue)) + " item" + plural(len(d.planQueue)) + ")"
 	}
-	titleStyle := t.Dialog.Title
-	titleView := titleStyle.Render(title)
 
 	// Build items
 	var itemViews []string
@@ -199,9 +192,9 @@ func (d *PlanDialog) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
 
 		var itemStyle lipgloss.Style
 		if selected {
-			itemStyle = t.Dialog.Focused.Copy()
+			itemStyle = t.Dialog.SelectedItem
 		} else {
-			itemStyle = t.Dialog.Normal.Copy()
+			itemStyle = t.Dialog.NormalItem
 		}
 		itemViews = append(itemViews, itemStyle.Render(itemText))
 	}
@@ -212,15 +205,11 @@ func (d *PlanDialog) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
 	}
 
 	// Build help
-	helpBindings := []key.Binding{
-		d.keyMap.Up, d.keyMap.Down, d.keyMap.Approve, d.keyMap.Deny,
-		d.keyMap.ApproveAll, d.keyMap.DenyAll, d.keyMap.Close,
-	}
 	helpView := renderDialogHelp(t, &d.help, d, innerWidth-2)
 
 	// Assemble content
 	content := lipgloss.JoinVertical(lipgloss.Left,
-		titleView,
+		titleStyle.Render(title),
 		"",
 		itemsView,
 		"",
@@ -231,8 +220,6 @@ func (d *PlanDialog) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
 	dialogStyle.Padding(1, 1)
 	dialogView := dialogStyle.Render(content)
 
-	dialogStyle.Render("") // noop to keep style ref
-
 	uv.NewStyledString(dialogView).Draw(scr, center)
 
 	return &tea.Cursor{
@@ -241,37 +228,17 @@ func (d *PlanDialog) Draw(scr uv.Screen, area uv.Rectangle) *tea.Cursor {
 	}
 }
 
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
+// ShortHelp returns the help bindings for the plan dialog.
+func (d *PlanDialog) ShortHelp() []key.Binding {
+	return []key.Binding{
+		d.keyMap.Up, d.keyMap.Down, d.keyMap.Approve, d.keyMap.Deny,
+		d.keyMap.ApproveAll, km.DenyAll, km.Close,
 	}
-	neg := n < 0
-	if neg {
-		n = -n
-	}
-	var buf [20]byte
-	i := len(buf)
-	for n > 0 {
-		i--
-		buf[i] = byte('0' + n%10)
-		n /= 10
-	}
-	if neg {
-		i--
-		buf[i] = '-'
-	}
-	return string(buf[i:])
 }
 
-func plural(n int) string {
-	if n == 1 {
-		return ""
+// FullHelp returns the full help bindings for the plan dialog.
+func (d *PlanDialog) FullHelp() [][]key.Binding {
+	return [][]key.Binding{
+		d.ShortHelp(),
 	}
-	return "s"
-}
-
-// SetSize sets the dialog size.
-func (d *PlanDialog) SetSize(width, height int) {
-	d.width = width
-	d.height = height
 }
