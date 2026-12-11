@@ -124,6 +124,10 @@ type Server struct {
 	// cancelRequests cancels the context every request derives from.
 	cancelRequests context.CancelFunc
 
+	// apiToken, when set, requires Authorization: Bearer <token> on all
+	// non-public API endpoints. Empty means authentication is disabled.
+	apiToken string
+
 	backend *backend.Backend
 	logger  *slog.Logger
 
@@ -181,6 +185,10 @@ func NewServer(cfg *config.ConfigStore, network, address string) *Server {
 	s.network = network
 	s.selfShutdownDone = make(chan struct{})
 
+	// API token for HTTP authentication. When CRUSH_API_TOKEN is set,
+	// all non-public API endpoints require Authorization: Bearer <token>.
+	s.apiToken = strings.TrimSpace(getenv("CRUSH_API_TOKEN"))
+
 	// The backend is created with a shutdown callback that triggers
 	// a graceful server shutdown (e.g. when the last workspace is
 	// removed).
@@ -193,6 +201,16 @@ func NewServer(cfg *config.ConfigStore, network, address string) *Server {
 	}
 	return s
 }
+
+// getenv reads an environment variable, returning "" when unset.
+func getenv(key string) string {
+	v, _ := lookupEnv(key)
+	return v
+}
+
+// lookupEnv reads an environment variable. It is a package-level variable
+// so tests can stub it.
+var lookupEnv = os.LookupEnv
 
 // shutdownSelf starts the graceful shutdown the backend asks for when the
 // server has gone idle. The backend can ask more than once (a client's
@@ -238,7 +256,7 @@ func (s *Server) installHandler() {
 	s.cancelRequests = cancel
 	s.h = &http.Server{
 		Protocols:   &p,
-		Handler:     s.recoverHandler(s.loggingHandler(s.crossOriginHandler(mux))),
+		Handler:     s.recoverHandler(s.loggingHandler(s.authHandler(s.crossOriginHandler(mux)))),
 		BaseContext: func(net.Listener) context.Context { return baseCtx },
 	}
 }
