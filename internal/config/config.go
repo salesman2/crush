@@ -1519,6 +1519,14 @@ func (c *ProviderConfig) TestConnection(resolver VariableResolver) error {
 		apiKey, _  = resolver.ResolveValue(c.APIKey)
 	)
 
+	// A provider without a credential is not a configuration error: the
+	// user may add the key later, or may not need that provider at all.
+	// Validating with an empty key makes providers such as Google
+	// Generative AI return 403 and abort config load, so skip instead.
+	if apiKey == "" {
+		return nil
+	}
+
 	switch providerID {
 	case catwalk.InferenceProviderMiniMax, catwalk.InferenceProviderMiniMaxChina:
 		// NOTE: MiniMax has no good endpoint we can use to validate the API key.
